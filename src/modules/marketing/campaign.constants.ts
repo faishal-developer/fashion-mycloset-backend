@@ -1,0 +1,24 @@
+export const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export const PUBLIC_CODE_REGEX = /^[a-zA-Z0-9_-]{1,64}$/;
+
+export const HEX_COLOR_REGEX = /^#[0-9A-Fa-f]{6}$/;
+
+export const CAMPAIGN_CONSTANTS = {
+  MAX_TARGETS: 100,
+  MAX_PRESENTATION_BYTES: 4096,
+  MAX_NAME_LENGTH: 160,
+  MAX_CODE_LENGTH: 64,
+  MAX_SOURCE_LENGTH: 64,
+  MAX_MEDIUM_LENGTH: 64,
+  MAX_CREATIVE_LENGTH: 160,
+  MAX_LANDING_PATH_LENGTH: 512,
+  DEFAULT_STATUS: 'draft' as const,
+  DEFAULT_CURRENCY: 'BDT' as const,
+  DEFAULT_BUDGET_MINOR: '0',
+  DEFAULT_LIMIT: 20,
+  MAX_LIMIT: 100,
+  MIN_TARGET_PRIORITY: 0,
+  MAX_TARGET_PRIORITY: 1000,
+} as const;

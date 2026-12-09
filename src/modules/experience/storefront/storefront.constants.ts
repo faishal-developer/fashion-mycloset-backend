@@ -1,0 +1,12 @@
+export const STOREFRONT_CONSTANTS = {
+  MAX_BOOTSTRAP_BYTES: 64 * 1024, // 64 KiB
+  MAX_HOME_BYTES: 256 * 1024, // 256 KiB
+  MAX_HOME_SECTIONS: 8,
+  MAX_CARDS_PER_SECTION: 8,
+  MAX_DISTINCT_HOME_CARDS: 48,
+  MAX_CAMPAIGN_CODE_LENGTH: 64,
+} as const;
+
+export const CAMPAIGN_CODE_REGEX = /^[a-zA-Z0-9_-]{1,64}$/;
+
+export const ALLOWED_LOCALES = new Set(['en', 'bn'] as const);

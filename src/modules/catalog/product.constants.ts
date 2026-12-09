@@ -1,0 +1,55 @@
+/**
+ * Product Constants and Validation Bounds
+ * Conforms to API SPECIFICATION.md §§ 8.1, 8.2 and BACKEND-DECISIONS.md § 7.
+ */
+
+export const PRODUCT_CONSTANTS = {
+  TITLE_MAX_LENGTH: 200,
+  SLUG_MAX_LENGTH: 160,
+  DESCRIPTION_MAX_BYTES: 12288, // 12 KiB
+  MATERIAL_MAX_LENGTH: 500,
+  SEO_TITLE_MAX_LENGTH: 70,
+  META_DESCRIPTION_MAX_LENGTH: 180,
+  PRIMARY_KEYWORD_MAX_LENGTH: 100,
+  SECONDARY_KEYWORDS_MAX_COUNT: 10,
+  SECONDARY_KEYWORD_MAX_LENGTH: 100,
+
+  SPECIFICATIONS_MAX_KEYS: 40,
+  SPECIFICATIONS_KEY_MAX_LENGTH: 64,
+  SPECIFICATIONS_VALUE_MAX_LENGTH: 500,
+  SPECIFICATIONS_MAX_BYTES: 8192, // 8 KiB
+
+  ADDITIONAL_CATEGORIES_MAX: 10,
+  TAGS_MAX: 20,
+
+  SKU_MAX_LENGTH: 80,
+  WEIGHT_GRAMS_MIN: 0,
+  WEIGHT_GRAMS_MAX: 100000,
+  LOW_STOCK_THRESHOLD_MIN: 0,
+  LOW_STOCK_THRESHOLD_MAX: 10000,
+
+  DEFAULT_LIMIT: 20,
+  MAX_LIMIT: 100,
+
+  LAUNCH_LOCALE: 'en',
+  SUPPORTED_LOCALES: ['en', 'bn'] as const,
+
+  STATUS: {
+    DRAFT: 'draft',
+    PUBLISHED: 'published',
+    ARCHIVED: 'archived',
+  } as const,
+
+  DEFAULT_BASE_COST_MINOR: '0',
+} as const;
+
+export const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export const SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+export const SKU_REGEX = /^[a-zA-Z0-9_\-\./]+$/;
+
+export const YOUTUBE_ID_REGEX = /^[A-Za-z0-9_-]{11}$/;
+
+export const MONEY_REGEX = /^[0-9]+$/;
