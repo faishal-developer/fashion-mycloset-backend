@@ -5,6 +5,7 @@ import type {
   DependencyStatus,
 } from './health.dto.js';
 import { DatabaseService } from '../database/database.service.js';
+import { RedisService, type RedisHealthResult } from '../redis/redis.service.js';
 
 export interface ReadinessCheckResult {
   readonly isReady: boolean;
@@ -13,10 +14,27 @@ export interface ReadinessCheckResult {
 
 @Injectable()
 export class HealthService {
-  constructor(@Optional() private readonly databaseService?: DatabaseService) {}
+  constructor(
+    @Optional() private readonly databaseService?: DatabaseService,
+    @Optional() private readonly redisService?: RedisService,
+  ) {}
 
   getLiveness(): LivenessView {
     return { status: 'ok' };
+  }
+
+  async getRedisHealth(): Promise<RedisHealthResult> {
+    if (!this.redisService) {
+      return {
+        status: 'disabled',
+        connected: false,
+        mode: 'disabled',
+        message: 'RedisService not initialized.',
+        checkedAt: new Date().toISOString(),
+      };
+    }
+
+    return this.redisService.checkHealth();
   }
 
   async getReadiness(): Promise<ReadinessCheckResult> {
@@ -51,11 +69,28 @@ export class HealthService {
 
     const isReady = dbStatus.status === 'ready';
 
+    let redisStatus: DependencyStatus | undefined;
+    if (this.redisService) {
+      if (!this.redisService.isConfigured()) {
+        redisStatus = {
+          status: 'degraded',
+          message: 'Redis disabled (in-memory fallback active).',
+        };
+      } else {
+        const redisHealth = await this.redisService.checkHealth();
+        redisStatus =
+          redisHealth.status === 'ok'
+            ? { status: 'ready', latencyMs: redisHealth.latencyMs }
+            : { status: 'degraded', message: redisHealth.message };
+      }
+    }
+
     const view: ReadinessView = {
       status: isReady ? 'ready' : 'unavailable',
       checkedAt,
       dependencies: {
         database: dbStatus,
+        ...(redisStatus ? { redis: redisStatus } : {}),
       },
     };
 

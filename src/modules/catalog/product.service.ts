@@ -1,5 +1,7 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import { DatabaseService } from '../platform/database/database.service.js';
+import { RedisService } from '../platform/redis/redis.service.js';
 import { UnitOfWorkService } from '../platform/command/unit-of-work.service.js';
 import { ETagService } from '../platform/concurrency/etag.service.js';
 import { CursorService } from '../platform/pagination/cursor.service.js';
@@ -134,6 +136,7 @@ export class ProductService {
     private readonly etagService: ETagService,
     private readonly cursorService: CursorService,
     private readonly privacyConsentService: PrivacyConsentService,
+    @Optional() private readonly redisService?: RedisService,
   ) { }
 
   private async queryHelper<T = unknown>(
@@ -1893,6 +1896,22 @@ export class ProductService {
     const cleanSlug = slug.trim().toLowerCase();
     const cleanLocale = locale.trim().toLowerCase();
 
+    const cacheKey =
+      process.env.NODE_ENV !== 'test' && this.redisService?.isReady()
+        ? `catalog:product:${cleanSlug}:${cleanLocale}`
+        : null;
+
+    if (cacheKey && this.redisService) {
+      const cached = await this.redisService.get(cacheKey);
+      if (cached) {
+        try {
+          return JSON.parse(cached) as { detail: ProductDetail; etag: string };
+        } catch {
+          // Ignore corrupted cache entry and recompute
+        }
+      }
+    }
+
     if (typeof this.db.isConfigured === 'function' && !this.db.isConfigured()) {
       const detail = getMockProductDetail(cleanSlug, cleanLocale);
       if (!detail) {
@@ -2400,7 +2419,12 @@ export class ProductService {
       Number(row.revision),
     );
 
-    return { detail, etag };
+    const result = { detail, etag };
+    if (cacheKey && this.redisService) {
+      void this.redisService.set(cacheKey, JSON.stringify(result), 60);
+    }
+
+    return result;
   }
 
   /**
@@ -2411,6 +2435,25 @@ export class ProductService {
   async getPublicProducts(query: ProductListQuery): Promise<Page<ProductCard>> {
     const locale = query.locale ?? 'en';
     const limit = query.limit;
+
+    const canUseRedisCache =
+      process.env.NODE_ENV !== 'test' &&
+      !query.q &&
+      Boolean(this.redisService?.isReady());
+    const cacheKey = canUseRedisCache
+      ? `catalog:products:${createHash('sha256').update(JSON.stringify(query)).digest('hex').slice(0, 16)}`
+      : null;
+
+    if (cacheKey && this.redisService) {
+      const cached = await this.redisService.get(cacheKey);
+      if (cached) {
+        try {
+          return JSON.parse(cached) as Page<ProductCard>;
+        } catch {
+          // Ignore corrupted cache entry and recompute
+        }
+      }
+    }
 
     if (typeof this.db.isConfigured === 'function' && !this.db.isConfigured()) {
       const allCards = getMockProductCards(locale, query.categorySlug, query.q, {
@@ -2847,7 +2890,7 @@ export class ProductService {
       // Fallback gracefully
     }
 
-    return {
+    const pageResult: Page<ProductCard> = {
       data: items,
       meta: {
         pagination: {
@@ -2858,6 +2901,12 @@ export class ProductService {
         },
       },
     };
+
+    if (cacheKey && this.redisService) {
+      void this.redisService.set(cacheKey, JSON.stringify(pageResult), 60);
+    }
+
+    return pageResult;
   }
 
   /**

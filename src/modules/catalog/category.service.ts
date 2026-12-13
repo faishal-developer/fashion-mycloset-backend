@@ -1,6 +1,7 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
 import type { PoolClient } from 'pg';
 import { DatabaseService } from '../platform/database/database.service.js';
+import { RedisService } from '../platform/redis/redis.service.js';
 import { UnitOfWorkService } from '../platform/command/unit-of-work.service.js';
 import { ETagService } from '../platform/concurrency/etag.service.js';
 import { CursorService } from '../platform/pagination/cursor.service.js';
@@ -67,6 +68,7 @@ export class CategoryService implements OnModuleInit {
     private readonly uow: UnitOfWorkService,
     private readonly etagService: ETagService,
     private readonly cursorService: CursorService,
+    @Optional() private readonly redisService?: RedisService,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -143,6 +145,21 @@ export class CategoryService implements OnModuleInit {
     locale = 'en',
     includeChildren = false,
   ): Promise<CategoryNode[]> {
+    const cacheKey =
+      process.env.NODE_ENV !== 'test' && this.redisService?.isReady()
+        ? `catalog:categories:${locale}:${includeChildren ? 'tree' : 'roots'}`
+        : null;
+
+    if (cacheKey && this.redisService) {
+      const cached = await this.redisService.get(cacheKey);
+      if (cached) {
+        try {
+          return JSON.parse(cached) as CategoryNode[];
+        } catch {
+          // Ignore corrupted cache entry and recompute
+        }
+      }
+    }
     if (typeof this.db.isConfigured === 'function' && !this.db.isConfigured()) {
       const isBn = locale === 'bn';
       return MOCK_ROOT_CATEGORIES.map((root) => ({
@@ -215,6 +232,10 @@ export class CategoryService implements OnModuleInit {
         }
       }
 
+      if (cacheKey && this.redisService) {
+        void this.redisService.set(cacheKey, JSON.stringify(roots), 300);
+      }
+
       return roots;
     }
 
@@ -243,7 +264,7 @@ export class CategoryService implements OnModuleInit {
       has_children: boolean;
     }>(sql);
 
-    return res.rows.map((row) => ({
+    const mapped = res.rows.map((row) => ({
       id: row.id,
       rootKey: row.root_key,
       slug: row.slug,
@@ -255,6 +276,12 @@ export class CategoryService implements OnModuleInit {
       depth: 1,
       hasChildren: Boolean(row.has_children),
     }));
+
+    if (cacheKey && this.redisService) {
+      void this.redisService.set(cacheKey, JSON.stringify(mapped), 300);
+    }
+
+    return mapped;
   }
 
   /**

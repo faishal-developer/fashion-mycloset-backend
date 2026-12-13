@@ -1,5 +1,6 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { DatabaseService } from '../../platform/database/database.service.js';
+import { RedisService } from '../../platform/redis/redis.service.js';
 import { DomainException } from '../../platform/errors/domain-exception.js';
 import {
   type ThrottlePolicy,
@@ -17,7 +18,10 @@ export class DurableThrottlerService {
     { attempts: number; blockedUntil?: Date; windowEnd: Date }
   >();
 
-  constructor(private readonly db: DatabaseService) {}
+  constructor(
+    private readonly db: DatabaseService,
+    @Optional() private readonly redisService?: RedisService,
+  ) {}
 
   /**
    * Inspects whether the given scope and subject are currently actively blocked
@@ -163,6 +167,36 @@ export class DurableThrottlerService {
       };
     }
 
+    // Fast-path: check Redis block cache before querying PostgreSQL (DB remains authoritative floor)
+    const blockCacheKey = `throttle:block:${scope}:${subjectHash}`;
+    if (this.redisService?.isReady()) {
+      const cachedBlock = await this.redisService.get(blockCacheKey);
+      if (cachedBlock) {
+        try {
+          const parsed = JSON.parse(cachedBlock) as {
+            blockedUntil: string;
+            attempts: number;
+          };
+          const blockedUntil = new Date(parsed.blockedUntil);
+          if (blockedUntil > now) {
+            const retryAfterSeconds = Math.max(
+              1,
+              Math.ceil((blockedUntil.getTime() - now.getTime()) / 1000),
+            );
+            return {
+              allowed: false,
+              currentAttempts: parsed.attempts,
+              maxAttempts: activePolicy.maxAttempts,
+              retryAfterSeconds,
+              blockedUntil,
+            };
+          }
+        } catch {
+          // Ignore malformed Redis block entry and fall back to PostgreSQL
+        }
+      }
+    }
+
     // 1. Check if an active block already exists across prior windows
     const existingBlock = await this.db.query<{
       attempts: number;
@@ -185,6 +219,16 @@ export class DurableThrottlerService {
       this.logger.warn(
         `Throttling rejected request under scope "${scope}" (blocked until ${blockedUntil.toISOString()})`,
       );
+      if (this.redisService?.isReady()) {
+        void this.redisService.set(
+          blockCacheKey,
+          JSON.stringify({
+            blockedUntil: blockedUntil.toISOString(),
+            attempts: existingBlock.rows[0].attempts,
+          }),
+          retryAfterSeconds,
+        );
+      }
       return {
         allowed: false,
         currentAttempts: existingBlock.rows[0].attempts,
@@ -248,6 +292,16 @@ export class DurableThrottlerService {
         this.logger.warn(
           `Throttling limit exceeded for scope "${scope}" (attempts: ${row.attempts}, max: ${activePolicy.maxAttempts})`,
         );
+        if (this.redisService?.isReady()) {
+          void this.redisService.set(
+            blockCacheKey,
+            JSON.stringify({
+              blockedUntil: blockedUntil.toISOString(),
+              attempts: row.attempts,
+            }),
+            retryAfterSeconds,
+          );
+        }
         return {
           allowed: false,
           currentAttempts: row.attempts,

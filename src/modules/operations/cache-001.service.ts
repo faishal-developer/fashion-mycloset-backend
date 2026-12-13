@@ -1,7 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { DomainException } from '../platform/errors/domain-exception.js';
 import { DOMAIN_ERROR_CODES } from '../platform/errors/error-catalog.js';
+import { RedisService } from '../platform/redis/redis.service.js';
 import {
   BenchmarkSuiteReport,
   BenchmarkWorkloadResult,
@@ -69,7 +70,18 @@ export class OpsCache001Service {
   // Simulated Redis failure flag for degradation tests
   private simulateRedisFailure = false;
 
-  constructor() { }
+  constructor(@Optional() private readonly redisService?: RedisService) {
+    const envDriver = process.env.CACHE_DRIVER?.trim();
+    if (
+      envDriver === 'uncached' ||
+      envDriver === 'in_memory_8mib' ||
+      envDriver === 'redis_32mib'
+    ) {
+      this.activeDriver = envDriver;
+    } else if (this.redisService?.isConfigured()) {
+      this.activeDriver = 'redis_32mib';
+    }
+  }
 
   public computeETag(value: unknown): string {
     const hash = createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -176,8 +188,28 @@ export class OpsCache001Service {
       if (this.simulateRedisFailure) {
         throw new Error('ECONNREFUSED: Redis connection refused');
       }
-      // Simulate network hop (0.5ms)
-      await new Promise((res) => setTimeout(res, 1));
+
+      if (this.redisService?.isReady()) {
+        const namespace = this.extractNamespace(key);
+        const raw = await this.redisService.get(`cache:${key}`);
+        if (!raw) {
+          this.redisStore.stats.misses++;
+          this.recordNamespaceMiss(namespace);
+          return null;
+        }
+        try {
+          const parsed = JSON.parse(raw) as CacheEntry<T>;
+          this.redisStore.stats.hits++;
+          this.recordNamespaceHit(namespace);
+          return parsed;
+        } catch {
+          this.redisStore.stats.misses++;
+          this.recordNamespaceMiss(namespace);
+          return null;
+        }
+      }
+
+      // Fallback to in-process store when Redis client is unavailable/unconfigured
       return this.lookupInStore<T>(this.redisStore, key);
     }
 
@@ -237,8 +269,6 @@ export class OpsCache001Service {
       if (this.simulateRedisFailure) {
         throw new Error('ECONNREFUSED: Redis connection refused');
       }
-      // Simulate network hop
-      await new Promise((res) => setTimeout(res, 1));
     }
 
     // Calculate approximate byte size (key bytes + JSON payload bytes)
@@ -250,6 +280,30 @@ export class OpsCache001Service {
       throw new DomainException(DOMAIN_ERROR_CODES.VALIDATION_FAILED, {
         message: `Single cache entry size (${byteSize} bytes) exceeds maximum ceiling of ${store.maxEntryBytes} bytes (256 KiB)`,
       });
+    }
+
+    const ttlMs = this.getTtlMsForProfile(profile);
+    const now = Date.now();
+
+    if (driver === 'redis_32mib' && this.redisService?.isReady()) {
+      const entry: CacheEntry<T> = {
+        key,
+        value,
+        profile,
+        createdAt: now,
+        expiresAt: now + ttlMs,
+        byteSize,
+        hitCount: 1,
+        lastAccessedAt: now,
+        generation,
+        etag,
+      };
+      await this.redisService.set(
+        `cache:${key}`,
+        JSON.stringify(entry),
+        Math.ceil(ttlMs / 1000),
+      );
+      return;
     }
 
     // Check existing entry to deduct previous byte count
@@ -265,9 +319,6 @@ export class OpsCache001Service {
     ) {
       this.evictOne(store);
     }
-
-    const ttlMs = this.getTtlMsForProfile(profile);
-    const now = Date.now();
 
     const entry: CacheEntry<T> = {
       key,

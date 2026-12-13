@@ -2,6 +2,7 @@ import { Controller, Get, Res, HttpStatus, UseGuards } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import { HealthService } from './health.service.js';
 import type { LivenessView } from './health.dto.js';
+import type { RedisHealthResult } from '../redis/redis.service.js';
 import { MachineAuthGuard } from './machine-auth.guard.js';
 
 @Controller('health')
@@ -15,6 +16,15 @@ export class HealthController {
   @Get('live')
   getLive(): LivenessView {
     return this.healthService.getLiveness();
+  }
+
+  /**
+   * Public Redis status check (GET /api/v1/health/redis).
+   * Logs whether Redis is working or in fallback mode; never throws.
+   */
+  @Get('redis')
+  async getRedisStatus(): Promise<RedisHealthResult> {
+    return this.healthService.getRedisHealth();
   }
 
   /**

@@ -20,5 +20,6 @@ export interface ReadinessView {
   readonly checkedAt: string;
   readonly dependencies: {
     readonly database: DependencyStatus;
+    readonly redis?: DependencyStatus;
   };
 }

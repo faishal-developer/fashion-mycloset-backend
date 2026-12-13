@@ -1,5 +1,6 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { DatabaseService } from '../../platform/database/database.service.js';
+import { RedisService } from '../../platform/redis/redis.service.js';
 import { DomainException } from '../../platform/errors/domain-exception.js';
 import { DOMAIN_ERROR_CODES } from '../../platform/errors/error-catalog.js';
 import { ConfigurationService } from '../configuration/configuration.service.js';
@@ -67,6 +68,7 @@ export class StorefrontService {
     private readonly categoryService: CategoryService,
     private readonly collectionService: CollectionService,
     private readonly campaignService: CampaignService,
+    @Optional() private readonly redisService?: RedisService,
   ) {}
 
   /**
@@ -97,6 +99,18 @@ export class StorefrontService {
    * Conforms to API SPECIFICATION.md § 4.1 & § 4.2.
    */
   async getBootstrap(locale: 'en' | 'bn'): Promise<PublicBootstrap> {
+    const cacheKey = `storefront:bootstrap:${locale}`;
+    if (process.env.NODE_ENV !== 'test' && this.redisService?.isReady()) {
+      const cached = await this.redisService.get(cacheKey);
+      if (cached) {
+        try {
+          return JSON.parse(cached) as PublicBootstrap;
+        } catch {
+          // Ignore corrupted cache entry and recompute
+        }
+      }
+    }
+
     // 1. Fetch published configuration sets concurrently
     const [themeSet, identitySet, navSet, supportSet, copySet, policySet] =
       await Promise.all([
@@ -229,6 +243,10 @@ export class StorefrontService {
       });
     }
 
+    if (process.env.NODE_ENV !== 'test' && this.redisService?.isReady()) {
+      void this.redisService.set(cacheKey, serialized, 300);
+    }
+
     return bootstrap;
   }
 
@@ -238,6 +256,18 @@ export class StorefrontService {
    * Conforms to API SPECIFICATION.md § 4.1 & § 4.2.
    */
   async getHome(locale: 'en' | 'bn', campaignCode?: string): Promise<HomeView> {
+    const cacheKey = `storefront:home:${locale}:${campaignCode ?? 'default'}`;
+    if (process.env.NODE_ENV !== 'test' && this.redisService?.isReady()) {
+      const cached = await this.redisService.get(cacheKey);
+      if (cached) {
+        try {
+          return JSON.parse(cached) as HomeView;
+        } catch {
+          // Ignore corrupted cache entry and recompute
+        }
+      }
+    }
+
     // 1. Resolve campaign (if provided)
     let campaign: CampaignSummary | null = null;
     if (campaignCode) {
@@ -485,6 +515,10 @@ export class StorefrontService {
       throw new DomainException(DOMAIN_ERROR_CODES.PAYLOAD_TOO_LARGE, {
         message: `Storefront home payload exceeded 256 KiB ceiling (${byteSize} bytes).`,
       });
+    }
+
+    if (process.env.NODE_ENV !== 'test' && this.redisService?.isReady()) {
+      void this.redisService.set(cacheKey, serialized, 60);
     }
 
     return homeView;

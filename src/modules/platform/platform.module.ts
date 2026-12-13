@@ -6,6 +6,7 @@ import { PlatformValidationPipe } from './validation/validation.pipe.js';
 import { GlobalExceptionFilter } from './filters/global-exception.filter.js';
 import { StructuredLoggerService } from './logging/structured-logger.service.js';
 import { DatabaseModule } from './database/database.module.js';
+import { RedisModule } from './redis/redis.module.js';
 
 import { UnitOfWorkService } from './command/unit-of-work.service.js';
 import { IdempotencyService } from './command/idempotency.service.js';
@@ -13,7 +14,7 @@ import { ETagService } from './concurrency/etag.service.js';
 import { CursorService } from './pagination/cursor.service.js';
 
 @Module({
-  imports: [DatabaseModule],
+  imports: [DatabaseModule, RedisModule],
   controllers: [HealthController],
   providers: [
     HealthService,
@@ -28,6 +29,7 @@ import { CursorService } from './pagination/cursor.service.js';
   ],
   exports: [
     DatabaseModule,
+    RedisModule,
     HealthService,
     MachineAuthGuard,
     PlatformValidationPipe,

@@ -1,8 +1,9 @@
-import { Injectable, Logger, Inject, forwardRef } from '@nestjs/common';
+import { Injectable, Logger, Inject, forwardRef, Optional } from '@nestjs/common';
 import { randomUUID, createHash } from 'node:crypto';
 import { DomainException } from '../platform/errors/domain-exception.js';
 import { DOMAIN_ERROR_CODES } from '../platform/errors/error-catalog.js';
 import { DatabaseService } from '../platform/database/database.service.js';
+import { RedisService } from '../platform/redis/redis.service.js';
 import { OpsCache001Service } from './cache-001.service.js';
 import { Ops007Service } from './ops-007.service.js';
 import { OutboxHandler, OutboxRecord } from './outbox/outbox.types.js';
@@ -37,6 +38,7 @@ export class OpsCache002Service {
     private readonly db: DatabaseService,
     @Inject(forwardRef(() => Ops007Service))
     private readonly ops007Service: Ops007Service,
+    @Optional() private readonly redisService?: RedisService,
   ) {}
 
   /**
@@ -56,6 +58,9 @@ export class OpsCache002Service {
     const current = this.generations.get(key) || 1;
     const next = current + 1;
     this.generations.set(key, next);
+    if (this.redisService?.isReady()) {
+      void this.redisService.set(`gen:${key}`, String(next), 86400);
+    }
     this.logger.log(
       `Advanced generation for [${key}] from ${current} to ${next}`,
     );
@@ -311,7 +316,10 @@ export class OpsCache002Service {
 export class CacheInvalidationOutboxHandler implements OutboxHandler {
   private readonly logger = new Logger(CacheInvalidationOutboxHandler.name);
 
-  constructor(private readonly cache001Service: OpsCache001Service) {}
+  constructor(
+    private readonly cache001Service: OpsCache001Service,
+    @Optional() private readonly redisService?: RedisService,
+  ) {}
 
   async handle(event: OutboxRecord): Promise<void> {
     const payload = event.payload as unknown as CacheInvalidationEventPayload;
@@ -326,7 +334,14 @@ export class CacheInvalidationOutboxHandler implements OutboxHandler {
       `Processing outbox cache invalidation: scope=${payload.scope}, resourceId=${payload.resourceId}, generation=${payload.newGeneration}`,
     );
 
-    // Evict designated namespace
+    // Evict designated namespace in local memory
     this.cache001Service.clearNamespace(payload.scope);
+
+    // Sync generation token to Redis when available
+    if (this.redisService?.isReady() && payload.newGeneration) {
+      const genNum = payload.newGeneration.replace(/^gen_/, '');
+      const key = `gen:${payload.scope}:${payload.resourceId || '*'}`;
+      await this.redisService.set(key, genNum, 86400);
+    }
   }
 }
