@@ -5,7 +5,7 @@
 
 export const MEDIA_CONSTANTS = {
   // Byte caps
-  IMAGE_MAX_BYTES: 200000, // 200 KB max for primary image
+  IMAGE_MAX_BYTES: 512000, // 500 KB (500 * 1024 bytes) max for primary image
   THUMBNAIL_MAX_BYTES: 50000, // 50 KB max for optional thumbnail
 
   // Dimension caps

@@ -71,43 +71,43 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE OR REPLACE TRIGGER trg_immutable_audit_events
-BEFORE UPDATE OR DELETE ON audit_events
+DROP TRIGGER IF EXISTS trg_immutable_audit_events ON audit_events;
+CREATE TRIGGER trg_immutable_audit_events BEFORE UPDATE OR DELETE ON audit_events
 FOR EACH ROW
 EXECUTE FUNCTION prevent_immutable_table_mutation();
 
-CREATE OR REPLACE TRIGGER trg_immutable_order_credits
-BEFORE UPDATE OR DELETE ON order_credits
+DROP TRIGGER IF EXISTS trg_immutable_order_credits ON order_credits;
+CREATE TRIGGER trg_immutable_order_credits BEFORE UPDATE OR DELETE ON order_credits
 FOR EACH ROW
 EXECUTE FUNCTION prevent_immutable_table_mutation();
 
-CREATE OR REPLACE TRIGGER trg_immutable_shipment_cost_adjustments
-BEFORE UPDATE OR DELETE ON shipment_cost_adjustments
+DROP TRIGGER IF EXISTS trg_immutable_shipment_cost_adjustments ON shipment_cost_adjustments;
+CREATE TRIGGER trg_immutable_shipment_cost_adjustments BEFORE UPDATE OR DELETE ON shipment_cost_adjustments
 FOR EACH ROW
 EXECUTE FUNCTION prevent_immutable_table_mutation();
 
-CREATE OR REPLACE TRIGGER trg_immutable_stock_movements
-BEFORE UPDATE OR DELETE ON stock_movements
+DROP TRIGGER IF EXISTS trg_immutable_stock_movements ON stock_movements;
+CREATE TRIGGER trg_immutable_stock_movements BEFORE UPDATE OR DELETE ON stock_movements
 FOR EACH ROW
 EXECUTE FUNCTION prevent_immutable_table_mutation();
 
-CREATE OR REPLACE TRIGGER trg_immutable_campaign_spend
-BEFORE UPDATE OR DELETE ON campaign_spend
+DROP TRIGGER IF EXISTS trg_immutable_campaign_spend ON campaign_spend;
+CREATE TRIGGER trg_immutable_campaign_spend BEFORE UPDATE OR DELETE ON campaign_spend
 FOR EACH ROW
 EXECUTE FUNCTION prevent_immutable_table_mutation();
 
-CREATE OR REPLACE TRIGGER trg_immutable_daily_activity_memberships
-BEFORE UPDATE OR DELETE ON daily_activity_memberships
+DROP TRIGGER IF EXISTS trg_immutable_daily_activity_memberships ON daily_activity_memberships;
+CREATE TRIGGER trg_immutable_daily_activity_memberships BEFORE UPDATE OR DELETE ON daily_activity_memberships
 FOR EACH ROW
 EXECUTE FUNCTION prevent_immutable_table_mutation();
 
-CREATE OR REPLACE TRIGGER trg_immutable_analytics_events
-BEFORE UPDATE OR DELETE ON analytics_events
+DROP TRIGGER IF EXISTS trg_immutable_analytics_events ON analytics_events;
+CREATE TRIGGER trg_immutable_analytics_events BEFORE UPDATE OR DELETE ON analytics_events
 FOR EACH ROW
 EXECUTE FUNCTION prevent_immutable_table_mutation();
 
-CREATE OR REPLACE TRIGGER trg_immutable_retention_evidence
-BEFORE UPDATE OR DELETE ON retention_evidence
+DROP TRIGGER IF EXISTS trg_immutable_retention_evidence ON retention_evidence;
+CREATE TRIGGER trg_immutable_retention_evidence BEFORE UPDATE OR DELETE ON retention_evidence
 FOR EACH ROW
 EXECUTE FUNCTION prevent_immutable_table_mutation();
 
@@ -127,8 +127,8 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE OR REPLACE TRIGGER trg_guard_expenses_mutation
-BEFORE UPDATE OR DELETE ON expenses
+DROP TRIGGER IF EXISTS trg_guard_expenses_mutation ON expenses;
+CREATE TRIGGER trg_guard_expenses_mutation BEFORE UPDATE OR DELETE ON expenses
 FOR EACH ROW
 EXECUTE FUNCTION guard_posted_expenses_mutation();
 
@@ -161,8 +161,8 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE OR REPLACE TRIGGER trg_check_return_item_source_consistency
-BEFORE INSERT OR UPDATE OF return_id, order_item_id, shipment_item_id ON return_items
+DROP TRIGGER IF EXISTS trg_check_return_item_source_consistency ON return_items;
+CREATE TRIGGER trg_check_return_item_source_consistency BEFORE INSERT OR UPDATE OF return_id, order_item_id, shipment_item_id ON return_items
 FOR EACH ROW
 EXECUTE FUNCTION check_return_item_source_consistency();
 
@@ -200,8 +200,8 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE OR REPLACE TRIGGER trg_check_refund_source_consistency
-BEFORE INSERT OR UPDATE OF order_id, order_credit_id, payment_attempt_id, return_id ON refunds
+DROP TRIGGER IF EXISTS trg_check_refund_source_consistency ON refunds;
+CREATE TRIGGER trg_check_refund_source_consistency BEFORE INSERT OR UPDATE OF order_id, order_credit_id, payment_attempt_id, return_id ON refunds
 FOR EACH ROW
 EXECUTE FUNCTION check_refund_source_consistency();
 
@@ -230,8 +230,8 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE OR REPLACE TRIGGER trg_check_variant_option_source_consistency
-BEFORE INSERT OR UPDATE OF variant_id, option_id, value_id ON variant_option_values
+DROP TRIGGER IF EXISTS trg_check_variant_option_source_consistency ON variant_option_values;
+CREATE TRIGGER trg_check_variant_option_source_consistency BEFORE INSERT OR UPDATE OF variant_id, option_id, value_id ON variant_option_values
 FOR EACH ROW
 EXECUTE FUNCTION check_variant_option_source_consistency();
 
@@ -253,8 +253,8 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE OR REPLACE TRIGGER trg_check_shipment_item_source_consistency
-BEFORE INSERT OR UPDATE OF shipment_id, order_item_id ON shipment_items
+DROP TRIGGER IF EXISTS trg_check_shipment_item_source_consistency ON shipment_items;
+CREATE TRIGGER trg_check_shipment_item_source_consistency BEFORE INSERT OR UPDATE OF shipment_id, order_item_id ON shipment_items
 FOR EACH ROW
 EXECUTE FUNCTION check_shipment_item_source_consistency();
 
@@ -285,8 +285,8 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE OR REPLACE TRIGGER trg_check_order_credit_item_source_consistency
-BEFORE INSERT OR UPDATE OF credit_id, order_item_id, return_item_id ON order_credit_items
+DROP TRIGGER IF EXISTS trg_check_order_credit_item_source_consistency ON order_credit_items;
+CREATE TRIGGER trg_check_order_credit_item_source_consistency BEFORE INSERT OR UPDATE OF credit_id, order_item_id, return_item_id ON order_credit_items
 FOR EACH ROW
 EXECUTE FUNCTION check_order_credit_item_source_consistency();
 
@@ -310,8 +310,8 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE OR REPLACE TRIGGER trg_check_settlement_allocation_source_consistency
-BEFORE INSERT OR UPDATE OF shipment_id, payment_attempt_id ON settlement_allocations
+DROP TRIGGER IF EXISTS trg_check_settlement_allocation_source_consistency ON settlement_allocations;
+CREATE TRIGGER trg_check_settlement_allocation_source_consistency BEFORE INSERT OR UPDATE OF shipment_id, payment_attempt_id ON settlement_allocations
 FOR EACH ROW
 EXECUTE FUNCTION check_settlement_allocation_source_consistency();
 
@@ -346,7 +346,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE OR REPLACE TRIGGER trg_check_last_owner_protection
-BEFORE UPDATE OR DELETE ON staff_profiles
+DROP TRIGGER IF EXISTS trg_check_last_owner_protection ON staff_profiles;
+CREATE TRIGGER trg_check_last_owner_protection BEFORE UPDATE OR DELETE ON staff_profiles
 FOR EACH ROW
 EXECUTE FUNCTION check_last_owner_protection();

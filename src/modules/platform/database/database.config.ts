@@ -103,10 +103,11 @@ export function loadDatabaseConfig(
 
   const sslMode = parsed.searchParams.get('sslmode');
   const needsSsl =
-    sslMode === 'require' ||
-    sslMode === 'verify-ca' ||
-    sslMode === 'verify-full' ||
-    nodeEnv === 'production';
+    sslMode !== 'disable' &&
+    (sslMode === 'require' ||
+      sslMode === 'verify-ca' ||
+      sslMode === 'verify-full' ||
+      nodeEnv === 'production');
 
   const rejectUnauthorized =
     env.DB_SSL_REJECT_UNAUTHORIZED !== undefined

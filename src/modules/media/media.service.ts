@@ -482,8 +482,9 @@ export class MediaService {
       magicResult.detectedMime,
     );
 
-    // 3. Insert into media_assets inside UOW
-    return await this.uow.execute(async (ctx) => {
+    // 3. Insert into media_assets inside UOW (clean up file on DB failure)
+    try {
+      return await this.uow.execute(async (ctx) => {
       const insertSql = `
         INSERT INTO media_assets (
           uploaded_by_user_id,
@@ -541,7 +542,11 @@ export class MediaService {
       const etag = this.computeAssetETag(row);
 
       return { asset, etag };
-    });
+      });
+    } catch (err) {
+      await this.storageProvider.delete(stored.key);
+      throw err;
+    }
   }
 
   /**

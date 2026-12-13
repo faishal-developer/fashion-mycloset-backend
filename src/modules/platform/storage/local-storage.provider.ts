@@ -15,10 +15,14 @@ export class LocalStorageProvider implements StorageProvider {
   private readonly publicBaseUrl: string;
 
   constructor() {
-    // Store in backend/storage/uploads directory
-    this.baseDir = path.resolve(process.cwd(), 'storage', 'uploads');
+    // Store in configured STORAGE_DIR or default backend/storage/uploads directory
+    const configuredDir = process.env.STORAGE_DIR?.trim();
+    this.baseDir = configuredDir
+      ? path.resolve(configuredDir)
+      : path.resolve(process.cwd(), 'storage', 'uploads');
     this.publicBaseUrl =
-      process.env.STORAGE_PUBLIC_URL || 'http://localhost:3001/api/v1/media/files';
+      process.env.STORAGE_PUBLIC_URL?.trim() ||
+      'http://localhost:3001/api/v1/media/files';
     this.initDir();
   }
 

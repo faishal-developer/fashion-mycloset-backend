@@ -91,12 +91,25 @@ export function setupApp(
   adapter.useBodyParser(
     'application/json',
     false,
-    { bodyLimit: 262144 },
-    (_req: any, body: any, done: (err: Error | null, res?: any) => void) => {
+    { bodyLimit: 1048576 },
+    (req: any, body: any, done: (err: Error | null, res?: any) => void) => {
       try {
         const text = Buffer.isBuffer(body)
           ? body.toString('utf-8')
           : String(body);
+        const url = String(req?.url ?? '');
+        const maxRouteBytes = url.startsWith('/api/v1/admin/media/upload')
+          ? 1048576
+          : 262144;
+        if (Buffer.byteLength(text, 'utf8') > maxRouteBytes) {
+          const err = new Error('Payload Too Large');
+          (err as unknown as { statusCode: number; code: string }).statusCode =
+            413;
+          (err as unknown as { statusCode: number; code: string }).code =
+            'PAYLOAD_TOO_LARGE';
+          done(err, undefined);
+          return;
+        }
         const parsed = parseAndValidateJson(text);
         done(null, parsed);
       } catch (err) {

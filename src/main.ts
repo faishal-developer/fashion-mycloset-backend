@@ -22,7 +22,7 @@ async function bootstrap(): Promise<void> {
   const config = loadConfig();
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
-    new FastifyAdapter({ bodyLimit: 65536 }),
+    new FastifyAdapter({ bodyLimit: 1048576 }),
   );
   setupApp(app);
   await app.listen(config.port, '0.0.0.0');

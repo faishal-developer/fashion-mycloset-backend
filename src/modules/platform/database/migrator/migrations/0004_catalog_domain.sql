@@ -89,8 +89,8 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE OR REPLACE TRIGGER trg_check_category_depth
-BEFORE INSERT OR UPDATE OF parent_id ON categories
+DROP TRIGGER IF EXISTS trg_check_category_depth ON categories;
+CREATE TRIGGER trg_check_category_depth BEFORE INSERT OR UPDATE OF parent_id ON categories
 FOR EACH ROW
 EXECUTE FUNCTION check_category_tree_depth();
 

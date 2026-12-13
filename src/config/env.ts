@@ -63,7 +63,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
 
     if (
       nodeEnv === 'production' &&
-      !['require', 'verify-ca', 'verify-full'].includes(
+      !['require', 'verify-ca', 'verify-full', 'disable'].includes(
         parsed.searchParams.get('sslmode') ?? '',
       )
     ) {
